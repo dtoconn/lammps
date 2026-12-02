@@ -34,45 +34,41 @@ class BondBPMCBM : public BondBPM {
   void settings(int, char **) override;
   void write_restart(FILE *) override;
   void read_restart(FILE *) override;
-  void write_restart_settings(FILE *) override;
-  void read_restart_settings(FILE *) override;
+  void write_data(FILE *) override;
   int pack_forward_comm(int, int *, double *, int, int *) override;
   void unpack_forward_comm(int, int, double *) override;
   double single(int, double, int, int, double &) override;
+  double memory_usage() override;
 
  protected:
-  void caclulate_interaction_force(const int i1, const int i2, double force[3]);
+  // per-bond history layout, tag ordered (lo = lower atom ID of the bond)
+  enum { R0 = 0, ZETA_LOHI = 1, ZETA_HILO = 4, NHISTORY = 7 };
 
-  void compute_PK1_stress(const double H[9], double P[9], double mu, double lambda);
+  double *youngs, *poisson, *density;    // per bond type input (density 0 = not given)
+  double mu, lambda;                     // Lame constants of the (single) material
+  double rho;                            // its mass density, 0 if masses are not set
+  int plane_stress, plane_set;           // 2d: plane stress (1) or plane strain (0)
+  double damp_beta, damp_length;         // artificial viscosity parameter and length (0 = r0)
+  double damp_coeff;                     // beta rho c0
 
-  void compute_displacement_gradient(const int i, double dudX[9]);
+  bigint stress_step;    // timestep of the last stress computation
+  char *id_fix_vol;
+  int index_vol, index_defgrad, index_stress;
 
-  void invert_symmetric_3x3(const double X[6], double A[6]);
+  char *id_fix_tets;    // fix store/tets with the tetrahedra of each atom
+  class FixStoreTets *fix_tets;
 
-  double compute_tetrahedron_volume(const double *xI, const double *xJ1, const double *xJ2,
-                                    const double *xJ3);
-
-  void compute_cell_tensor(const double *xI, const double *xJ1, const double *xJ2,
-                           const double *xJ3, double cellTensor[6]);
-
-  void compute_zeta_increment(const double volume, const double A[6], const double XI[3],
-                              const double XJ[3], double vec_out[3]);
-
-  void update_zeta(const double tet_vol, const int i1, const double cellTensor[6],
-                   const double XI[3], const double XJ[3], const int bond_ID);
-
-  int find_bond_slot(const int i, const int j);
-
-  enum { COMM_BOND, COMM_STRESS };
-
-  double *k, *ecrit, *gamma;
-  int smooth_flag, normalize_flag, volume_flag, index_vol, nmax, commflag;
-  char *id_fix_property_atom;
-
-  double **pkStress;
+  int nmax;
+  double **stress;    // per-atom first Piola-Kirchhoff stress P (F while it is summed up)
+  double **cofac;     // per-atom cofactor J F^-T (with damping)
 
   void allocate();
   void store_data() override;
+  void grow_peratom();
+  void create_volume_property();
+  int build_cloud(int, double &, int &, int &);
+  void compute_stress(int, const double *, double *, double &, double *);
+  double thickness_stretch(int, const double *);
 };
 
 }    // namespace LAMMPS_NS

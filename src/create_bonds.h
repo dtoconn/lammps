@@ -33,10 +33,9 @@ class CreateBonds : public Command {
   int group1bit, group2bit;
   int btype, atype, dtype;
   tagint batom1, batom2, aatom1, aatom2, aatom3, datom1, datom2, datom3, datom4;
-  double rmin, rmax, alpha;
+  double rmin, rmax;
 
   void many();
-  void delaunay();
   void single_bond();
   void single_angle();
   void single_dihedral();
